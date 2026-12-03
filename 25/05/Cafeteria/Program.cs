@@ -1,6 +1,4 @@
 ﻿using System.Diagnostics;
-using AdventOfCode.Lib;
-using Microsoft.VisualBasic;
 
 IList<string> test = CommonFunctions.AsListOfStrings(true);
 IList<string> today = CommonFunctions.AsListOfStrings(false);
