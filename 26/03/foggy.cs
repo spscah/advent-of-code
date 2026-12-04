@@ -11,31 +11,17 @@ Console.WriteLine($"PartOne: {PartOne(File.ReadAllText("today.txt"))}");
 int PartOne(string input) 
 {
     IList<(int, int)> trees = input.Split('\n').ToList().Translate();
-
-    int count = 0;
-    for (int i = 0; i < trees.Count; ++i)
-    {
-        (int,int) tl = trees[i];
-        foreach((int, int) tr in trees.Where(t => t.Item1 == tl.Item1 && tl.Item2 < t.Item2))
-        {
-            if (trees.IsSquare(tl, tr))
-            {
-                count++;
-            }
-        }
-    }
-    return count;
+    return Enumerable.Range(0, trees.Count).Select(i => trees.Where(t => t.Item1 == trees[i].Item1 && trees[i].Item2 < t.Item2).Where(tr => trees.IsSquare(trees[i], tr)).Count()).Sum();
 }
 
 int PartTwo(string input) 
 {
     IList<(int c, int r)> trees = input.Split('\n').ToList().Translate();
-    Console.WriteLine($"trees: {string.Join(", ", trees)}");
     int count = 0;
     for (int i = 0; i < trees.Count; ++i)
     {
         (int c,int r) tl = trees[i];
-        foreach((int c, int r) tr in trees.Where(t => t.r >= tl.r && t.c > tl.c))
+        foreach((int c, int r) tr in trees.Where(t => t.r >= tl.r && t.c > tl.c)) 
         {
             if (trees.IsOffsetSquare(tl, tr))
             {
@@ -73,7 +59,6 @@ public static class ForestFunctions
         (int c, int r) cw = (-offset.r, offset.c);
 
         (int, int) bottomleft = (topleft.Item1 + cw.Item1, topleft.Item2 + cw.Item2);
-
         (int, int) bottomright = (topright.Item1 + cw.Item1, topright.Item2 + cw.Item2);
 
         bool answer = trees.Contains(bottomleft) && trees.Contains(bottomright);
