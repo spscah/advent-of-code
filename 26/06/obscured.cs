@@ -41,7 +41,46 @@ int PartOne(string file)
     var i2 = isoPoints.Intersect(GenerateIsoManhattanPoints(three[0], threeDistances[0].Item2)).ToList();
     var i3 = i2.Intersect(GenerateIsoManhattanPoints(three[1], threeDistances[1].Item2)).ToList();
 
-    return i3.First();   
+    if (i3.Count == 1)
+        return i3.First();
+
+    // the iso-diamonds overlap along a diagonal, so use the grid corners as extra anchors
+    IList<int> corners = [.. indices.Where(i => pairs.Count(p => p.Item1 == i || p.Item2 == i) == 2)];
+
+    // distances from each of the known nodes 1, 2 and 3 to every node
+    IList<Dictionary<int,int>> anchorDistances = [.. Enumerable.Range(1, 3)
+        .Select(n => GetShortestDistances(n, pairs).ToDictionary(p => p.Item1, p => p.Item2))];
+
+    // candidate coordinates for each corner, triangulated the same way as the fourth node
+    IList<IList<(int,int)>> cornerCandidates = [.. corners.Select(c =>
+        (IList<(int,int)>)[.. Enumerable.Range(0, 3)
+            .Select(a => GenerateIsoManhattanPoints(three[a], anchorDistances[a][c]))
+            .Aggregate((acc, pts) => [.. acc.Intersect(pts)])])];
+
+    // opposite corners are 2 * side apart
+    int side = GetShortestDistances(corners[0], pairs).Max(p => p.Item2) / 2;
+
+    Dictionary<int,int> fourthLookup = fourthDistances.ToDictionary(p => p.Item1, p => p.Item2);
+
+    foreach (var c0 in cornerCandidates[0])
+    foreach (var c1 in cornerCandidates[1])
+    foreach (var c2 in cornerCandidates[2])
+    foreach (var c3 in cornerCandidates[3])
+    {
+        (int,int)[] placed = [c0, c1, c2, c3];
+        var xs = placed.Select(p => p.Item1).Distinct().ToList();
+        var ys = placed.Select(p => p.Item2).Distinct().ToList();
+        if (xs.Count != 2 || ys.Count != 2 || Math.Abs(xs[0] - xs[1]) != side || Math.Abs(ys[0] - ys[1]) != side)
+            continue;
+
+        // keep the candidate whose distances to the placed corners match the graph distances
+        var matches = i3.Where(pt => Enumerable.Range(0, 4)
+            .All(k => ManhattanDistance(pt, placed[k]) == fourthLookup[corners[k]])).ToList();
+        if (matches.Count == 1)
+            return matches.First();
+    }
+
+    return (-1, -1);
 }
 
 IList<(int,int)> GenerateIsoManhattanPoints((int,int) pt, int md)
