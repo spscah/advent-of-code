@@ -44,43 +44,54 @@ int PartOne(string file)
     if (i3.Count == 1)
         return i3.First();
 
-    // the iso-diamonds overlap along a diagonal, so use the grid corners as extra anchors
-    IList<int> corners = [.. indices.Where(i => pairs.Count(p => p.Item1 == i || p.Item2 == i) == 2)];
+    // the iso-diamonds overlap along a diagonal: bootstrap more anchors.
+    // any node that trilaterates to a single point from the known anchors becomes an anchor itself.
+    Dictionary<int,(int,int)> known = new() { [1] = three[0], [2] = three[1], [3] = three[2] };
+    Dictionary<int,Dictionary<int,int>> distCache = new();
+    Dictionary<int,int> DistancesFrom(int n) =>
+        distCache.TryGetValue(n, out var d) ? d
+            : distCache[n] = GetShortestDistances(n, pairs).ToDictionary(p => p.Item1, p => p.Item2);
 
-    // distances from each of the known nodes 1, 2 and 3 to every node
-    IList<Dictionary<int,int>> anchorDistances = [.. Enumerable.Range(1, 3)
-        .Select(n => GetShortestDistances(n, pairs).ToDictionary(p => p.Item1, p => p.Item2))];
-
-    // candidate coordinates for each corner, triangulated the same way as the fourth node
-    IList<IList<(int,int)>> cornerCandidates = [.. corners.Select(c =>
-        (IList<(int,int)>)[.. Enumerable.Range(0, 3)
-            .Select(a => GenerateIsoManhattanPoints(three[a], anchorDistances[a][c]))
-            .Aggregate((acc, pts) => [.. acc.Intersect(pts)])])];
-
-    // opposite corners are 2 * side apart
-    int side = GetShortestDistances(corners[0], pairs).Max(p => p.Item2) / 2;
-
+    // graph distance is symmetric, so the fourth node's BFS already gives its distance to every anchor
     Dictionary<int,int> fourthLookup = fourthDistances.ToDictionary(p => p.Item1, p => p.Item2);
+    IList<(int,int)> candidates = i3;
 
-    foreach (var c0 in cornerCandidates[0])
-    foreach (var c1 in cornerCandidates[1])
-    foreach (var c2 in cornerCandidates[2])
-    foreach (var c3 in cornerCandidates[3])
+    while (true)
     {
-        (int,int)[] placed = [c0, c1, c2, c3];
-        var xs = placed.Select(p => p.Item1).Distinct().ToList();
-        var ys = placed.Select(p => p.Item2).Distinct().ToList();
-        if (xs.Count != 2 || ys.Count != 2 || Math.Abs(xs[0] - xs[1]) != side || Math.Abs(ys[0] - ys[1]) != side)
-            continue;
+        Dictionary<int,(int,int)> found = new();
+        foreach (int n in indices.Where(i => !known.ContainsKey(i)))
+        {
+            IList<(int,int)>? position = Trilaterate(known, k => DistancesFrom(k)[n]);
+            if (position?.Count == 1)
+                found[n] = position[0];
+        }
+        if (found.Count == 0)
+            throw new InvalidOperationException($"Stuck with {candidates.Count} candidates");
 
-        // keep the candidate whose distances to the placed corners match the graph distances
-        var matches = i3.Where(pt => Enumerable.Range(0, 4)
-            .All(k => ManhattanDistance(pt, placed[k]) == fourthLookup[corners[k]])).ToList();
-        if (matches.Count == 1)
-            return matches.First();
+        foreach (var (n, pt) in found)
+            known[n] = pt;
+
+        candidates = Trilaterate(known, k => fourthLookup[k], candidates)!;
+        if (candidates.Count == 1)
+            return candidates[0];
     }
+}
 
-    return (-1, -1);
+// intersect the iso-Manhattan diamonds around each anchor; stops early once one or no points remain
+IList<(int,int)>? Trilaterate(Dictionary<int,(int,int)> anchors, Func<int,int> distanceTo, IList<(int,int)>? start = null)
+{
+    HashSet<(int,int)>? remaining = start == null ? null : [.. start];
+    foreach (var (node, pt) in anchors)
+    {
+        int d = distanceTo(node);
+        if (remaining == null)
+            remaining = [.. GenerateIsoManhattanPoints(pt, d)];
+        else
+            remaining.RemoveWhere(p => ManhattanDistance(p, pt) != d);
+        if (remaining.Count <= 1)
+            break;
+    }
+    return remaining?.ToList();
 }
 
 IList<(int,int)> GenerateIsoManhattanPoints((int,int) pt, int md)
